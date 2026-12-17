@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fatura arşivi</title>
+<meta name="claude:search" content="Bir fatura arşivi uygulaması: PDF ve fotoğraf olarak faturalar yüklenir, gelen ve giden olarak ayrılır, ay ay listelenir. Üstte yılın 12 ayı fatura sayılarıyla bir şerit, altında seçili ayın toplamları ve fatura kartları yer alır. Telefondan fotoğraf çekip ya da bilgisayardan dosya sürükleyip yüklenir; arama, düzenleme, silme ve CSV dışa aktarma vardır. Fatura klasörü, gider takibi, belge arşivi gibi çalışır.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#eef2f4);--mute:light-dark(#5b6470,#9aa8b1);
+--panel:light-dark(#e3ecf0,#1a2830);--line:light-dark(#d3dde2,#2a3b45);
+--red:light-dark(#e3120b,#ff5a4f);--slate:light-dark(#2e6f8e,#6fb3d3);--card:light-dark(#fff,#142027)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Source Serif 4",Georgia,serif;font-weight:600;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--slate);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header{border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:18px 0 16px}
+.tab-mark{background:var(--red);color:#fff;font-weight:700;font-size:13px;padding:6px 10px}
+h1{font-size:clamp(30px,5vw,46px);flex:1 1 260px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.btn{min-height:44px;padding:0 16px;border:1px solid var(--line);background:var(--card);border-radius:6px;font-weight:600;display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+.btn.pri{background:var(--red);border-color:var(--red);color:#fff}
+.btn.sl{background:var(--slate);border-color:var(--slate);color:#fff}
+.btn[hidden]{display:none}
+.btn svg{width:18px;height:18px;flex:none}
+.year{display:flex;align-items:center;gap:10px;padding:12px 0 4px}
+.year b{font-size:20px;font-family:"Source Serif 4",Georgia,serif}
+.ic{width:44px;height:44px;border:1px solid var(--line);background:var(--card);border-radius:6px;display:grid;place-items:center;font-size:20px}
+.months{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;padding:8px 0 18px}
+.months button{border:1px solid var(--line);background:var(--card);border-radius:6px;padding:8px 4px;min-height:64px;text-align:center}
+.months button span{display:block;font-size:13px;color:var(--mute)}
+.months button b{display:block;font-size:18px}
+.months button i{display:flex;height:4px;margin-top:6px;gap:2px;font-style:normal}
+.months button i em{display:block;background:var(--slate)}
+.months button i em+em{background:var(--red)}
+.months button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.months button[aria-pressed=true] span{color:inherit;opacity:.75}
+@media(max-width:760px){.months{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.drop{margin:22px 0;border:2px dashed var(--line);border-radius:10px;background:var(--panel);padding:22px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.drop.on{border-color:var(--red)}.drop[hidden]{display:none}
+.drop p{margin:0;max-width:60ch}
+.drop strong{display:block;font-size:18px}
+.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:3px solid var(--ink);margin-top:6px}
+.sum div{padding:14px 16px 14px 0;border-right:1px solid var(--line)}
+.sum div+div{padding-left:16px}.sum div:last-child{border-right:0}
+.sum span{font-size:14px;color:var(--mute)}
+.sum b{display:block;font-size:clamp(20px,3.4vw,30px);font-family:"Source Serif 4",Georgia,serif;font-weight:600;line-height:1.15}
+.sum small{display:block;color:var(--mute);font-size:13px}
+.g{color:var(--slate)}.r{color:var(--red)}
+@media(max-width:600px){.sum{grid-template-columns:1fr}.sum div{border-right:0;border-bottom:1px solid var(--line);padding-left:0!important}}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:22px 0 14px}
+.seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{min-height:44px;padding:0 16px;border:0;background:var(--card);font-weight:600}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.search{flex:1 1 220px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:6px;background:var(--card);font-size:16px}
+h2{font-size:28px;margin:28px 0 4px}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;padding-bottom:48px}
+.inv{border:1px solid var(--line);border-radius:10px;background:var(--card);overflow:hidden;display:flex;flex-direction:column}
+.thumb{height:150px;background:var(--panel);display:grid;place-items:center;border:0;width:100%;padding:0;position:relative}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.pdf{display:grid;place-items:center;gap:4px;color:var(--red);font-weight:700}
+.pdf svg{width:46px;height:46px}
+.pages{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.65);color:#fff;font-size:13px;padding:2px 8px;border-radius:10px}
+.body{padding:12px 14px 14px;display:grid;gap:4px;flex:1}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.pill{font-size:13px;font-weight:600;padding:2px 8px;border-radius:4px;color:#fff;background:var(--slate)}
+.pill.out{background:var(--red)}
+.co{font-weight:600;font-size:17px;overflow-wrap:anywhere}
+.amt{font-weight:700;white-space:nowrap}
+.meta{font-size:14px;color:var(--mute)}
+.ops{display:flex;gap:6px;margin-top:8px}
+.ops button{flex:1;min-height:40px;border:1px solid var(--line);border-radius:6px;background:transparent;font-size:14px;font-weight:600}
+.empty{grid-column:1/-1;padding:40px 20px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:10px}
+.note{font-size:14px;color:var(--mute);margin:6px 0 0}
+dialog{border:0;border-radius:12px;padding:0;background:var(--bg);color:var(--ink);width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 24px)}
+dialog::backdrop{background:rgba(10,15,20,.6)}
+.dh{display:flex;justify-content:space-between;align-items:center;padding:16px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:1}
+.dh h2{margin:0;font-size:24px}
+.db{padding:16px 18px;display:grid;gap:14px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:520px){.grid2{grid-template-columns:1fr}}
+label{display:grid;gap:4px;font-size:14px;font-weight:600}
+label input,label select,label textarea{min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);font-size:16px;font-weight:400}
+.files{display:flex;gap:8px;flex-wrap:wrap}
+.f{position:relative;width:86px;height:86px;border-radius:6px;overflow:hidden;background:var(--panel);display:grid;place-items:center;font-size:12px;text-align:center;padding:4px}
+.f img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.f button{position:absolute;top:2px;right:2px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(0,0,0,.7);color:#fff;font-size:16px;line-height:1}
+.df{display:flex;gap:8px;justify-content:flex-end;padding:14px 18px;border-top:1px solid var(--line);flex-wrap:wrap;position:sticky;bottom:0;background:var(--bg)}
+.err{color:var(--red);font-weight:600;margin:0}
+.view{display:grid;gap:12px}
+.view img{width:100%;border-radius:6px;background:var(--panel)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:600;max-width:calc(100vw - 32px)}
+.toast[hidden]{display:none}
+.status{font-size:14px;color:var(--mute);padding:4px 0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:no-preference){.btn,.months button,.seg button{transition:background .15s}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="top">
+    <span class="tab-mark">Faturalar</span>
+    <h1 id="ttl">Fatura arşivi</h1>
+    <div class="acts">
+      <button class="btn" id="csvBtn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16"/></svg>Ayı CSV indir</button>
+      <button class="btn sl" id="camBtn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Fotoğraf çek</button>
+      <button class="btn pri" id="upBtn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V7m0 0-4 4m4-4 4 4M4 4h16"/></svg>Fatura yükle</button>
+    </div>
+  </div>
+  <div class="year">
+    <button class="ic" id="yPrev" aria-label="Önceki yıl">‹</button>
+    <b id="yLbl">2026</b>
+    <button class="ic" id="yNext" aria-label="Sonraki yıl">›</button>
+    <span class="status" id="status">Faturalar yükleniyor…</span>
+  </div>
+  <div class="months" id="months"></div>
+</div></header>
+
+<main class="wrap">
+  <div class="sum" id="sum"></div>
+
+  <div class="drop" id="drop" hidden>
+    <p><strong>Faturayı buraya bırakın</strong>PDF, JPG, PNG ya da telefondan çekilmiş fotoğraf. Birden fazla sayfayı tek seferde seçebilirsiniz.</p>
+    <button class="btn pri" id="upBtn2">Dosya seç</button>
+  </div>
+
+  <div class="bar">
+    <div class="seg" role="group" aria-label="Fatura türü">
+      <button data-t="all" aria-pressed="true">Tümü</button>
+      <button data-t="gelen" aria-pressed="false">Gelen</button>
+      <button data-t="giden" aria-pressed="false">Giden</button>
+    </div>
+    <input class="search" id="q" type="search" placeholder="Firma, fatura no veya notta ara" aria-label="Ara">
+  </div>
+
+  <h2 id="lh">Aralık 2026</h2>
+  <p class="note" id="ln"></p>
+  <div class="list" id="list"></div>
+</main>
+
+<input type="file" id="fileIn" accept="application/pdf,image/*" multiple hidden>
+<input type="file" id="camIn" accept="image/*" capture="environment" hidden>
+
+<dialog id="dlg">
+  <form id="frm" method="dialog">
+    <div class="dh"><h2 id="dt">Yeni fatura</h2><button type="button" class="ic" id="dx" aria-label="Kapat">×</button></div>
+    <div class="db">
+      <div class="files" id="fl"></div>
+      <div><button type="button" class="btn" id="addF">+ Sayfa / dosya ekle</button></div>
+      <label id="splitL" hidden>Seçilen dosyalar
+        <select id="split"><option value="one">Tek fatura (çok sayfalı)</option><option value="many">Her dosya ayrı fatura</option></select>
+      </label>
+      <div class="grid2">
+        <label>Tür<select id="fType"><option value="gelen">Gelen fatura (alış / gider)</option><option value="giden">Giden fatura (satış / gelir)</option></select></label>
+        <label>Fatura tarihi<input type="date" id="fDate" required></label>
+        <label>Firma / kişi<input id="fCo" placeholder="ör. Yıldız Tekstil Ltd." autocomplete="organization"></label>
+        <label>Fatura no<input id="fNo" placeholder="ör. ABC2026000123"></label>
+        <label>Tutar (KDV dahil)<input id="fAmt" inputmode="decimal" placeholder="0,00"></label>
+        <label>KDV tutarı<input id="fVat" inputmode="decimal" placeholder="0,00"></label>
+        <label>Para birimi<select id="fCur"><option>TRY</option><option>USD</option><option>EUR</option><option>GBP</option></select></label>
+        <label>Kategori<input id="fCat" list="cats" placeholder="ör. Kargo, Kira, Hammadde"></label>
+      </div>
+      <datalist id="cats"></datalist>
+      <label>Not<textarea id="fNote" rows="2"></textarea></label>
+      <p class="err" id="fErr" hidden></p>
+    </div>
+    <div class="df">
+      <button type="button" class="btn" id="dc">Vazgeç</button>
+      <button type="submit" class="btn pri" id="ds">Kaydet</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="vdlg">
+  <div class="dh"><h2 id="vt">Fatura</h2><button type="button" class="ic" id="vx" aria-label="Kapat">×</button></div>
+  <div class="db view" id="vb"></div>
+</dialog>
+
+<dialog id="cdlg">
+  <div class="db"><h2 id="ct" style="font-size:24px">Silinsin mi?</h2><p id="cm" style="margin:0"></p></div>
+  <div class="df"><button class="btn" id="cn">Vazgeç</button><button class="btn pri" id="cy">Sil</button></div>
+</dialog>
+
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const MON=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const fmtD=s=>{if(!s)return'';const[y,m,d]=s.split('-');return `${+d} ${MON[+m-1]} ${y}`};
+const money=(v,c='TRY')=>{try{return new Intl.NumberFormat('tr-TR',{style:'currency',currency:c}).format(v)}catch{return v.toFixed(2)+' '+c}};
+const num=s=>{if(s==null||s==='')return null;let t=String(s).trim().replace(/\s|₺|TL/gi,'');if(t.includes(',')){t=t.replace(/\./g,'').replace(',','.')}const n=parseFloat(t);return isFinite(n)?n:null};
+const numStr=n=>n==null?'':String(n).replace('.',',');
+
+const st={y:new Date().getFullYear(),m:new Date().getMonth(),t:'all',q:'',all:[]};
+let db=null,assets=null,dl=null,loaded=false;
+const hot=window.claude?.hot;
+const boot=d=>{if(d&&typeof d==='object'){if(d.y)st.y=d.y;if(d.m!=null)st.m=d.m;if(d.t)st.t=d.t;if(d.q){st.q=d.q;$('q').value=d.q}}render()};
+hot?.snapshot?.(()=>({y:st.y,m:st.m,t:st.t,q:st.q}));
+
+function toast(msg){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,3200)}
+
+function ym(){return st.y+'-'+pad(st.m+1)}
+function inMonth(){return st.all.filter(r=>(r.date||'').startsWith(ym()))}
+function filtered(){
+  const q=st.q.trim().toLocaleLowerCase('tr');
+  return inMonth().filter(r=>(st.t==='all'||r.type===st.t)&&(!q||[r.company,r.no,r.note,r.cat].join(' ').toLocaleLowerCase('tr').includes(q)))
+   .sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.createdAt||'').localeCompare(a.createdAt||''));
+}
+function totals(rows){const o={};for(const r of rows){if(r.amount==null)continue;const c=r.cur||'TRY';o[c]=(o[c]||0)+r.amount}return o}
+function totStr(o){const k=Object.keys(o);if(!k.length)return money(0);return k.map(c=>money(o[c],c)).join(' · ')}
+
+function renderMonths(){
+  $('yLbl').textContent=st.y;
+  const counts=MON.map((_,i)=>{const p=st.y+'-'+pad(i+1);const rs=st.all.filter(r=>(r.date||'').startsWith(p));return{g:rs.filter(r=>r.type==='gelen').length,o:rs.filter(r=>r.type==='giden').length}});
+  const max=Math.max(1,...counts.map(c=>c.g+c.o));
+  $('months').innerHTML=MON.map((n,i)=>{const c=counts[i],tot=c.g+c.o;return `<button data-m="${i}" aria-pressed="${i===st.m}" aria-label="${n} ${st.y}: ${c.g} gelen, ${c.o} giden"><span>${n.slice(0,3)}</span><b>${tot}</b><i>${c.g?`<em style="width:${c.g/max*100}%"></em>`:''}${c.o?`<em style="width:${c.o/max*100}%"></em>`:''}</i></button>`}).join('');
+}
+function renderSum(){
+  const rs=inMonth(),g=rs.filter(r=>r.type==='gelen'),o=rs.filter(r=>r.type==='giden');
+  const tg=totals(g),to=totals(o),cur=new Set([...Object.keys(tg),...Object.keys(to)]);
+  let diff='—';
+  if(cur.size<=1){const c=[...cur][0]||'TRY';const d=(to[c]||0)-(tg[c]||0);diff=`<b class="${d<0?'r':''}">${money(d,c)}</b>`}else diff='<b>Birden çok para birimi</b>';
+  $('sum').innerHTML=`<div><span>Gelen faturalar</span><b class="g">${esc(totStr(tg))}</b><small>${g.length} fatura · alış ve giderler</small></div>
+  <div><span>Giden faturalar</span><b class="r">${esc(totStr(to))}</b><small>${o.length} fatura · satış ve gelirler</small></div>
+  <div><span>Fark (giden − gelen)</span>${diff}<small>${MON[st.m]} ${st.y}</small></div>`;
+}
+function fileUrl(f){return '/_blob/'+encodeURIComponent(f.id)}
+function card(r){
+  const f=(r.files||[])[0];
+  const isImg=f&&/^image\//.test(f.ct);
+  const th=!f?'<span class="meta">Dosya yok</span>':isImg?`<img src="${fileUrl(f)}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'meta',textContent:'Görsel açılamadı'}))">`:`<span class="pdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/></svg>PDF</span>`;
+  const n=(r.files||[]).length;
+  return `<article class="inv" data-id="${esc(r.id)}">
+   <button class="thumb" data-a="view" aria-label="Faturayı görüntüle">${th}${n>1?`<span class="pages">${n} sayfa</span>`:''}</button>
+   <div class="body">
+    <div class="row"><span class="pill ${r.type==='giden'?'out':''}">${r.type==='giden'?'Giden':'Gelen'}</span><span class="meta">${esc(fmtD(r.date))}</span></div>
+    <div class="co">${esc(r.company||'Firma girilmedi')}</div>
+    <div class="row"><span class="meta">${esc(r.no?'No: '+r.no:(r.cat||''))}</span><span class="amt">${r.amount!=null?esc(money(r.amount,r.cur||'TRY')):''}</span></div>
+    ${r.cat&&r.no?`<span class="meta">${esc(r.cat)}</span>`:''}
+    ${r.note?`<span class="meta">${esc(r.note)}</span>`:''}
+    <div class="ops">${assets?'<button data-a="edit">Düzenle</button>':''}<button data-a="view">Aç</button>${assets?'<button data-a="del">Sil</button>':''}</div>
+   </div></article>`;
+}
+function render(){
+  renderMonths();renderSum();
+  document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===st.t));
+  $('lh').textContent=`${MON[st.m]} ${st.y}`+(st.t==='all'?'':st.t==='gelen'?' · gelen':' · giden');
+  const rs=filtered();
+  $('ln').textContent=loaded?`${rs.length} fatura gösteriliyor`:'';
+  $('list').innerHTML=rs.length?rs.map(card).join(''):`<div class="empty">${!loaded?'Faturalar yükleniyor…':st.q?'Aramaya uyan fatura yok.':'Bu ayda fatura yok. '+(assets?'Yüklemek için “Fatura yükle”ye basın ya da dosyayı yukarıdaki alana bırakın.':'')}</div>`;
+  const cats=[...new Set(st.all.map(r=>r.cat).filter(Boolean))].sort();
+  $('cats').innerHTML=cats.map(c=>`<option value="${esc(c)}">`).join('');
+}
+
+/* ---- events ---- */
+$('months').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.m=+b.dataset.m;render()});
+$('yPrev').onclick=()=>{st.y--;render()};$('yNext').onclick=()=>{st.y++;render()};
+document.querySelector('.seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.t=b.dataset.t;render()});
+$('q').addEventListener('input',e=>{st.q=e.target.value;render()});
+addEventListener('keydown',e=>{if(document.querySelector('dialog[open]')||/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName))return;if(e.key==='ArrowLeft'){if(--st.m<0){st.m=11;st.y--}render()}if(e.key==='ArrowRight'){if(++st.m>11){st.m=0;st.y++}render()}});
+$('list').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const id=b.closest('.inv').dataset.id;const r=st.all.find(x=>x.id===id);if(!r)return;
+  if(b.dataset.a==='view')openView(r);if(b.dataset.a==='edit')openForm(r,[]);if(b.dataset.a==='del')askDel(r)});
+
+/* ---- files ---- */
+const OK=['image/jpeg','image/png','image/webp','image/gif'];
+async function prep(file){
+  const name=file.name||'fatura';
+  const isPdf=file.type==='application/pdf'||/\.pdf$/i.test(name);
+  if(isPdf)return{blob:file,ct:'application/pdf',name};
+  if(OK.includes(file.type)&&file.size<3e6)return{blob:file,ct:file.type,name};
+  // büyük ya da HEIC gibi fotoğrafları JPEG'e çevir
+  const url=URL.createObjectURL(file);
+  try{
+    const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('decode'));i.src=url});
+    const k=Math.min(1,2400/Math.max(img.naturalWidth,img.naturalHeight));
+    const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);
+    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
+    const blob=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.86));
+    if(!blob)throw new Error('decode');
+    return{blob,ct:'image/jpeg',name:name.replace(/\.\w+$/,'')+'.jpg'};
+  }catch{throw new Error(`“${name}” açılamadı. Lütfen JPG, PNG ya da PDF olarak yükleyin.`)}
+  finally{URL.revokeObjectURL(url)}
+}
+
+/* ---- form ---- */
+let F=null; // {rec, keep:[files], add:[{file,preview}], drop:[ids]}
+function openForm(rec,newFiles){
+  F={rec,keep:[...(rec?.files||[])],add:[],drop:[]};
+  $('dt').textContent=rec?'Faturayı düzenle':'Yeni fatura';
+  $('fType').value=rec?.type||(st.t==='giden'?'giden':'gelen');
+  const now=new Date();
+  $('fDate').value=rec?.date||(st.y===now.getFullYear()&&st.m===now.getMonth()?today():`${st.y}-${pad(st.m+1)}-01`);
+  $('fCo').value=rec?.company||'';$('fNo').value=rec?.no||'';$('fAmt').value=numStr(rec?.amount);$('fVat').value=numStr(rec?.vat);
+  $('fCur').value=rec?.cur||'TRY';$('fCat').value=rec?.cat||'';$('fNote').value=rec?.note||'';
+  $('fErr').hidden=true;$('ds').disabled=false;$('ds').textContent='Kaydet';
+  addFiles(newFiles);
+  $('dlg').showModal();
+}
+function addFiles(list){for(const file of list)F.add.push({file,preview:/^image\//.test(file.type)?URL.createObjectURL(file):null});drawFiles()}
+function drawFiles(){
+  const k=F.keep.map((f,i)=>`<div class="f">${/^image\//.test(f.ct)?`<img src="${fileUrl(f)}" alt="">`:'PDF<br>'+esc(f.name||'')}<button type="button" data-k="${i}" aria-label="Kaldır">×</button></div>`);
+  const a=F.add.map((f,i)=>`<div class="f">${f.preview?`<img src="${f.preview}" alt="">`:esc(f.file.name)}<button type="button" data-n="${i}" aria-label="Kaldır">×</button></div>`);
+  $('fl').innerHTML=k.concat(a).join('')||'<span class="meta">Henüz dosya yok — PDF ya da fotoğraf ekleyin.</span>';
+  $('splitL').hidden=!(!F.rec&&F.add.length>1);
+}
+$('fl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.k!=null){F.drop.push(F.keep[+b.dataset.k].id);F.keep.splice(+b.dataset.k,1)}
+  if(b.dataset.n!=null){const x=F.add.splice(+b.dataset.n,1)[0];if(x.preview)URL.revokeObjectURL(x.preview)}
+  drawFiles()});
+const closeForm=()=>{F?.add.forEach(x=>x.preview&&URL.revokeObjectURL(x.preview));F=null;$('dlg').close()};
+$('dx').onclick=closeForm;$('dc').onclick=closeForm;
+$('dlg').addEventListener('cancel',e=>{if($('ds').disabled)e.preventDefault();else{e.preventDefault();closeForm()}});
+
+let picking='new';
+$('addF').onclick=()=>{picking='form';$('fileIn').click()};
+const pickNew=()=>{picking='new';$('fileIn').click()};
+$('upBtn').onclick=pickNew;$('upBtn2').onclick=pickNew;
+$('camBtn').onclick=()=>{picking='new';$('camIn').click()};
+for(const id of['fileIn','camIn'])$(id).addEventListener('change',e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;
+  if(picking==='form'&&F)addFiles(fs);else openForm(null,fs)});
+
+const drop=$('drop');
+for(const ev of['dragenter','dragover'])drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('on')});
+for(const ev of['dragleave','drop'])drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('on')});
+drop.addEventListener('drop',e=>{const fs=[...e.dataTransfer.files];if(fs.length&&assets)openForm(null,fs)});
+
+$('frm').addEventListener('submit',async e=>{
+  e.preventDefault();if(!F||!db||!assets)return;
+  const err=m=>{$('fErr').textContent=m;$('fErr').hidden=false;$('ds').disabled=false;$('ds').textContent='Kaydet'};
+  const date=$('fDate').value;if(!date)return err('Fatura tarihini girin.');
+  if(!F.keep.length&&!F.add.length)return err('En az bir PDF ya da fotoğraf ekleyin.');
+  const amtRaw=$('fAmt').value,vatRaw=$('fVat').value;
+  const amount=num(amtRaw),vat=num(vatRaw);
+  if(amtRaw&&amount==null)return err('Tutar sayı olmalı, ör. 1250,50');
+  if(vatRaw&&vat==null)return err('KDV sayı olmalı, ör. 208,42');
+  const base={type:$('fType').value,date,company:$('fCo').value.trim(),no:$('fNo').value.trim(),amount,vat,cur:$('fCur').value,cat:$('fCat').value.trim(),note:$('fNote').value.trim()};
+  $('ds').disabled=true;$('fErr').hidden=true;
+  try{
+    const up=[];
+    for(let i=0;i<F.add.length;i++){
+      $('ds').textContent=`Yükleniyor ${i+1}/${F.add.length}…`;
+      const p=await prep(F.add[i].file);
+      let res;
+      try{res=await assets.upload(p.blob,{type:p.ct})}
+      catch(x){if(x?.code==='store_unavailable'){await new Promise(r=>setTimeout(r,1500));res=await assets.upload(p.blob,{type:p.ct})}else throw x}
+      up.push({id:res.id,ct:res.contentType||p.ct,name:p.name,size:res.sizeBytes});
+    }
+    $('ds').textContent='Kaydediliyor…';
+    const col=db.collection('invoices');
+    if(F.rec){
+      await col.doc(F.rec.id).set({...base,files:[...F.keep,...up],createdAt:F.rec.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()});
+      for(const id of F.drop)assets.delete(id).catch(()=>{});
+    }else if($('split').value==='many'&&up.length>1){
+      for(const f of up)await col.add({...base,files:[f],createdAt:new Date().toISOString()});
+    }else{
+      await col.add({...base,files:up,createdAt:new Date().toISOString()});
+    }
+    const [y,m]=date.split('-');st.y=+y;st.m=+m-1;
+    const wasEdit=!!F.rec;closeForm();render();toast(wasEdit?'Fatura güncellendi':'Fatura kaydedildi');
+  }catch(x){
+    const c=x?.code;
+    err(x instanceof Error&&!c?x.message:c==='too_large'?'Dosya çok büyük (en fazla 32 MB).':c==='unsupported_type'?(x.message||'Bu dosya türü yüklenemiyor.'):c==='quota_or_state'?'Depolama alanı dolu ya da şu an yükleme yapılamıyor.':c==='rate_limited'?'Çok hızlı yükleme yapıldı, biraz bekleyip tekrar deneyin.':c==='quota_exceeded'?'Fatura kayıt sınırına ulaşıldı.':'Kaydedilemedi. Bağlantınızı kontrol edip tekrar deneyin.');
+  }
+});
+
+/* ---- view ---- */
+let V=null;
+function openView(r){
+  V=r;
+  $('vt').textContent=r.company||'Fatura';
+  const meta=`<div class="meta">${r.type==='giden'?'Giden':'Gelen'} fatura · ${esc(fmtD(r.date))}${r.no?' · No: '+esc(r.no):''}${r.amount!=null?' · <b>'+esc(money(r.amount,r.cur||'TRY'))+'</b>':''}${r.vat!=null?' · KDV '+esc(money(r.vat,r.cur||'TRY')):''}${r.cat?' · '+esc(r.cat):''}</div>${r.note?`<p style="margin:0">${esc(r.note)}</p>`:''}`;
+  const fs=(r.files||[]).map((f,i)=>`<div>${/^image\//.test(f.ct)?`<img src="${fileUrl(f)}" alt="Sayfa ${i+1}">`:`<div class="drop" style="margin:0"><p><strong>${esc(f.name||'Fatura.pdf')}</strong>PDF belge${f.size?' · '+Math.round(f.size/1024)+' KB':''}</p><a class="btn sl" href="${fileUrl(f)}" target="_blank" rel="noopener">PDF'i aç</a></div>`}
+   <div class="ops">${/^image\//.test(f.ct)?`<a class="btn" href="${fileUrl(f)}" target="_blank" rel="noopener">Tam boyut aç</a>`:''}${dl?`<button class="btn" data-dl="${i}">İndir</button>`:''}</div></div>`).join('');
+  $('vb').innerHTML=meta+fs;
+  $('vdlg').showModal();
+}
+$('vx').onclick=()=>$('vdlg').close();
+$('vb').addEventListener('click',async e=>{const b=e.target.closest('[data-dl]');if(!b||!V||!dl)return;const f=V.files[+b.dataset.dl];
+  try{const res=await fetch(fileUrl(f));if(!res.ok)throw 0;const blob=await res.blob();
+    const ext=f.ct==='application/pdf'?'pdf':f.ct==='image/png'?'png':f.ct==='image/webp'?'webp':f.ct==='image/gif'?'gif':'jpg';
+    const nm=`${V.date}_${V.type}_${(V.company||'fatura').replace(/[^\p{L}\p{N}]+/gu,'-').slice(0,40)}${V.files.length>1?'_s'+(+b.dataset.dl+1):''}.${ext}`;
+    await dl.save({filename:nm,data:blob});toast('İndirildi')}
+  catch(x){if(x?.code!=='declined')toast(x?.code==='host_unavailable'?'Bu uygulamada indirme yapılamıyor; tarayıcıdan açın.':'Dosya indirilemedi')}});
+
+/* ---- delete ---- */
+let D=null;
+function askDel(r){D=r;$('cm').textContent=`${r.company||'Bu fatura'} · ${fmtD(r.date)} ve ekli ${(r.files||[]).length} dosya kalıcı olarak silinecek.`;$('cdlg').showModal()}
+$('cn').onclick=()=>$('cdlg').close();
+$('cy').onclick=async()=>{const r=D;$('cdlg').close();if(!r||!db)return;
+  try{await db.collection('invoices').doc(r.id).delete();for(const f of r.files||[])assets?.delete(f.id).catch(()=>{});toast('Fatura silindi')}
+  catch{toast('Silinemedi, tekrar deneyin')}};
+
+/* ---- csv ---- */
+$('csvBtn').onclick=async()=>{if(!dl)return;const rs=filtered();if(!rs.length){toast('Bu ayda dışa aktarılacak fatura yok');return}
+  const q=v=>{const s=String(v??'');return /[;"\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+  const rows=[['Tür','Tarih','Firma','Fatura no','Tutar','KDV','Para birimi','Kategori','Not','Dosya sayısı']].concat(rs.map(r=>[r.type==='giden'?'Giden':'Gelen',r.date,r.company,r.no,numStr(r.amount),numStr(r.vat),r.cur,r.cat,r.note,(r.files||[]).length]));
+  const csv='\ufeff'+rows.map(r=>r.map(q).join(';')).join('\r\n');
+  try{await dl.save({filename:`faturalar_${ym()}${st.t==='all'?'':'_'+st.t}.csv`,data:csv});toast('CSV indirildi')}
+  catch(x){if(x?.code!=='declined')toast('CSV indirilemedi')}};
+
+/* ---- data ---- */
+(async()=>{
+  const c=window.claude;
+  if(!c?.use){$('status').textContent='Kayıtlar bu görünümde açılamıyor.';loaded=true;render();return}
+  [db,assets,dl]=await Promise.all([c.use('db'),c.use('assets'),c.use('downloads')]);
+  if(assets){for(const id of['upBtn','camBtn'])$(id).hidden=false;$('drop').hidden=false}
+  if(dl)$('csvBtn').hidden=false;
+  if(!db){$('status').textContent='Faturalara erişilemiyor. Claude hesabınızla giriş yaptığınızdan emin olun.';loaded=true;render();return}
+  const timer=setTimeout(()=>{$('status').textContent='Bağlantı bekleniyor… gösterilenler güncel olmayabilir.'},10000);
+  db.collection('invoices').onSnapshot(snap=>{
+    st.all=snap.docs.map(d=>({id:d.id,...d.data()}));
+    if(!snap.metadata.fromCache){clearTimeout(timer);loaded=true;$('status').textContent=`${st.all.length} fatura kayıtlı`}
+    else if(st.all.length)loaded=true;
+    render();
+  },e=>{clearTimeout(timer);loaded=true;$('status').textContent='Faturalar yüklenemedi. Sayfayı daha sonra yeniden açın.';render()});
+})();
+
+hot?.ready?hot.ready(boot):boot(hot?.data??{});
+}
+</script>
+</body>
+</html>
