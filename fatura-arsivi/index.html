@@ -96,7 +96,10 @@ label input,label select,label textarea{min-height:44px;padding:8px 12px;border:
 .df{display:flex;gap:8px;justify-content:flex-end;padding:14px 18px;border-top:1px solid var(--line);flex-wrap:wrap;position:sticky;bottom:0;background:var(--bg)}
 .err{color:var(--red);font-weight:600;margin:0}
 .view{display:grid;gap:12px}
-.view img{width:100%;border-radius:6px;background:var(--panel)}
+.view img{width:100%;border-radius:6px;background:var(--panel);cursor:zoom-in}
+.zm{overflow:auto;max-height:75dvh;border-radius:6px}.zm.big img{width:250%;max-width:none;cursor:zoom-out}
+.pdfv{display:grid;gap:10px}.pdfv canvas{width:100%;height:auto;border:1px solid var(--line);border-radius:4px;background:#fff}
+#vdlg{width:min(900px,calc(100vw - 16px))}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:600;max-width:calc(100vw - 32px)}
 .toast[hidden]{display:none}
 .status{font-size:14px;color:var(--mute);padding:4px 0}
@@ -381,12 +384,42 @@ function openView(r){
   V=r;
   $('vt').textContent=r.company||'Fatura';
   const meta=`<div class="meta">${r.type==='giden'?'Giden':'Gelen'} fatura · ${esc(fmtD(r.date))}${r.no?' · No: '+esc(r.no):''}${r.amount!=null?' · <b>'+esc(money(r.amount,r.cur||'TRY'))+'</b>':''}${r.vat!=null?' · KDV '+esc(money(r.vat,r.cur||'TRY')):''}${r.cat?' · '+esc(r.cat):''}</div>${r.note?`<p style="margin:0">${esc(r.note)}</p>`:''}`;
-  const fs=(r.files||[]).map((f,i)=>`<div>${/^image\//.test(f.ct)?`<img src="${fileUrl(f)}" alt="Sayfa ${i+1}">`:`<div class="drop" style="margin:0"><p><strong>${esc(f.name||'Fatura.pdf')}</strong>PDF belge${f.size?' · '+Math.round(f.size/1024)+' KB':''}</p><a class="btn sl" href="${fileUrl(f)}" target="_blank" rel="noopener">PDF'i aç</a></div>`}
-   <div class="ops">${/^image\//.test(f.ct)?`<a class="btn" href="${fileUrl(f)}" target="_blank" rel="noopener">Tam boyut aç</a>`:''}${dl?`<button class="btn" data-dl="${i}">İndir</button>`:''}</div></div>`).join('');
+  const fs=(r.files||[]).map((f,i)=>`<div>${/^image\//.test(f.ct)?`<div class="zm"><img src="${fileUrl(f)}" alt="Sayfa ${i+1}" data-zoom></div>`:`<div class="pdfv" data-pdf="${i}"><p class="meta">PDF açılıyor…</p></div>`}
+   <div class="ops">${/^image\//.test(f.ct)?`<button class="btn" data-z="${i}">Büyüt</button>`:''}${dl?`<button class="btn" data-dl="${i}">İndir</button>`:''}</div></div>`).join('');
   $('vb').innerHTML=meta+fs;
   $('vdlg').showModal();
+  (r.files||[]).forEach((f,i)=>{if(!/^image\//.test(f.ct))showPdf(f,$('vb').querySelector(`[data-pdf="${i}"]`))});
+}
+let pdfLib=null;
+const loadJs=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
+function getPdf(){
+  if(!pdfLib){const B='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+    pdfLib=loadJs(B+'pdf.worker.min.js').then(()=>loadJs(B+'pdf.min.js')).then(()=>{const L=window.pdfjsLib;L.GlobalWorkerOptions.workerSrc=B+'pdf.worker.min.js';return L});
+    pdfLib.catch(()=>pdfLib=null)}
+  return pdfLib;
+}
+async function showPdf(f,box){
+  if(!box)return;
+  try{
+    const [L,buf]=await Promise.all([getPdf(),fetch(fileUrl(f)).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()})]);
+    const doc=await L.getDocument({data:buf,isEvalSupported:false}).promise;
+    if(!box.isConnected)return;
+    box.innerHTML='';
+    const w=Math.max(280,box.clientWidth||600),dpr=Math.min(2,window.devicePixelRatio||1);
+    for(let n=1;n<=doc.numPages;n++){
+      const pg=await doc.getPage(n);
+      const vp0=pg.getViewport({scale:1}),sc=w/vp0.width,vp=pg.getViewport({scale:sc*dpr});
+      const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;c.setAttribute('aria-label',`PDF sayfa ${n}`);
+      box.appendChild(c);
+      await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+      if(!box.isConnected)return;
+    }
+  }catch{box.innerHTML='';const p=document.createElement('p');p.className='err';p.textContent='PDF burada gösterilemedi. “İndir” ile cihazınıza kaydedip açabilirsiniz.';box.appendChild(p)}
 }
 $('vx').onclick=()=>$('vdlg').close();
+$('vb').addEventListener('click',e=>{const z=e.target.closest('[data-z],[data-zoom]');if(!z)return;
+  const w=[...$('vb').children].find(c=>c.contains(z)),box=w?.querySelector('.zm');if(!box)return;
+  const on=box.classList.toggle('big');const btn=box.parentElement.querySelector('[data-z]');if(btn)btn.textContent=on?'Küçült':'Büyüt'});
 $('vb').addEventListener('click',async e=>{const b=e.target.closest('[data-dl]');if(!b||!V||!dl)return;const f=V.files[+b.dataset.dl];
   try{const res=await fetch(fileUrl(f));if(!res.ok)throw 0;const blob=await res.blob();
     const ext=f.ct==='application/pdf'?'pdf':f.ct==='image/png'?'png':f.ct==='image/webp'?'webp':f.ct==='image/gif'?'gif':'jpg';
