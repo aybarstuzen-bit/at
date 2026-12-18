@@ -82,7 +82,7 @@ h2{font-size:28px;margin:28px 0 4px}
 .note{font-size:14px;color:var(--mute);margin:6px 0 0}
 dialog{border:0;border-radius:12px;padding:0;background:var(--bg);color:var(--ink);width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 24px)}
 dialog::backdrop{background:rgba(10,15,20,.6)}
-.dh{display:flex;justify-content:space-between;align-items:center;padding:16px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:1}
+.dh{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:16px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:1}
 .dh h2{margin:0;font-size:24px}
 .db{padding:16px 18px;display:grid;gap:14px}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -183,7 +183,7 @@ label input,label select,label textarea{min-height:44px;padding:8px 12px;border:
 </dialog>
 
 <dialog id="vdlg">
-  <div class="dh"><h2 id="vt">Fatura</h2><button type="button" class="ic" id="vx" aria-label="Kapat">×</button></div>
+  <div class="dh"><h2 id="vt">Fatura</h2><div class="acts"><button type="button" class="btn sl" id="vAll" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16"/></svg><span id="vAllT">Tümünü indir</span></button><button type="button" class="ic" id="vx" aria-label="Kapat">×</button></div></div>
   <div class="db view" id="vb"></div>
 </dialog>
 
@@ -387,9 +387,37 @@ function openView(r){
   const fs=(r.files||[]).map((f,i)=>`<div>${/^image\//.test(f.ct)?`<div class="zm"><img src="${fileUrl(f)}" alt="Sayfa ${i+1}" data-zoom></div>`:`<div class="pdfv" data-pdf="${i}"><p class="meta">PDF açılıyor…</p></div>`}
    <div class="ops">${/^image\//.test(f.ct)?`<button class="btn" data-z="${i}">Büyüt</button>`:''}${dl?`<button class="btn" data-dl="${i}">İndir</button>`:''}</div></div>`).join('');
   $('vb').innerHTML=meta+fs;
+  $('vAll').hidden=!dl;$('vAllT').textContent='Tümünü indir';
+  $('vAll').title=`${MON[st.m]} ${st.y} ayındaki ${filtered().length} faturanın hepsini ZIP olarak indir`;
   $('vdlg').showModal();
   (r.files||[]).forEach((f,i)=>{if(!/^image\//.test(f.ct))showPdf(f,$('vb').querySelector(`[data-pdf="${i}"]`))});
 }
+/* ---- tümünü indir (zip) ---- */
+let zipLib=null;
+function getZip(){if(!zipLib){zipLib=loadJs('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js').then(()=>window.JSZip);zipLib.catch(()=>zipLib=null)}return zipLib}
+const extOf=ct=>ct==='application/pdf'?'pdf':ct==='image/png'?'png':ct==='image/webp'?'webp':ct==='image/gif'?'gif':'jpg';
+const safe=t=>String(t||'fatura').replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'').slice(0,40)||'fatura';
+$('vAll').onclick=async()=>{
+  if(!dl)return;const rs=filtered();if(!rs.length){toast('İndirilecek fatura yok');return}
+  const btn=$('vAll'),t=$('vAllT');btn.disabled=true;
+  try{
+    const Z=await getZip();const zip=new Z();const used=new Set();let n=0,miss=0;
+    const total=rs.reduce((a,r)=>a+(r.files||[]).length,0);
+    for(const r of rs)for(let i=0;i<(r.files||[]).length;i++){
+      const f=r.files[i];t.textContent=`Hazırlanıyor ${++n}/${total}…`;
+      try{const res=await fetch(fileUrl(f));if(!res.ok)throw 0;
+        let nm=`${r.type==='giden'?'Giden':'Gelen'}/${r.date}_${safe(r.company)}${r.no?'_'+safe(r.no):''}${r.files.length>1?'_s'+(i+1):''}`,k=nm,j=2;
+        while(used.has(k))k=nm+'_'+j++;used.add(k);
+        zip.file(k+'.'+extOf(f.ct),await res.blob())}catch{miss++}
+    }
+    if(n===miss)throw new Error('none');
+    t.textContent='Paketleniyor…';
+    const blob=await zip.generateAsync({type:'blob'});
+    await dl.save({filename:`faturalar_${ym()}${st.t==='all'?'':'_'+st.t}.zip`,data:blob});
+    toast(miss?`İndirildi (${miss} dosya alınamadı)`:'Tüm faturalar indirildi');
+  }catch(x){if(x?.code!=='declined')toast(x?.code==='host_unavailable'?'Bu uygulamada indirme yapılamıyor; bilgisayardan deneyin.':'Faturalar indirilemedi')}
+  finally{btn.disabled=false;t.textContent='Tümünü indir'}
+};
 let pdfLib=null;
 const loadJs=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
 function getPdf(){
