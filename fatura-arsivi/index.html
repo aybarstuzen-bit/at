@@ -28,7 +28,7 @@ h1{font-size:clamp(30px,5vw,46px);flex:1 1 260px}
 .btn{min-height:44px;padding:0 16px;border:1px solid var(--line);background:var(--card);border-radius:6px;font-weight:600;display:inline-flex;align-items:center;gap:8px;text-decoration:none}
 .btn.pri{background:var(--red);border-color:var(--red);color:#fff}
 .btn.sl{background:var(--slate);border-color:var(--slate);color:#fff}
-.btn[hidden]{display:none}
+.btn[hidden]{display:none}.btn:disabled{opacity:.55;cursor:default}
 .btn svg{width:18px;height:18px;flex:none}
 .year{display:flex;align-items:center;gap:10px;padding:12px 0 4px}
 .year b{font-size:20px;font-family:"Source Serif 4",Georgia,serif}
@@ -39,7 +39,7 @@ h1{font-size:clamp(30px,5vw,46px);flex:1 1 260px}
 .months button b{display:block;font-size:18px}
 .months button i{display:flex;height:4px;margin-top:6px;gap:2px;font-style:normal}
 .months button i em{display:block;background:var(--slate)}
-.months button i em+em{background:var(--red)}
+.months button i em.o{background:var(--red)}
 .months button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .months button[aria-pressed=true] span{color:inherit;opacity:.75}
 @media(max-width:760px){.months{grid-template-columns:repeat(6,minmax(0,1fr))}}
@@ -113,6 +113,7 @@ label input,label select,label textarea{min-height:44px;padding:8px 12px;border:
     <span class="tab-mark">Faturalar</span>
     <h1 id="ttl">Fatura arşivi</h1>
     <div class="acts">
+      <button class="btn" id="allBtn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16"/></svg>Tümünü indir</button>
       <button class="btn" id="csvBtn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16"/></svg>Ayı CSV indir</button>
       <button class="btn sl" id="camBtn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Fotoğraf çek</button>
       <button class="btn pri" id="upBtn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V7m0 0-4 4m4-4 4 4M4 4h16"/></svg>Fatura yükle</button>
@@ -187,6 +188,19 @@ label input,label select,label textarea{min-height:44px;padding:8px 12px;border:
   <div class="db view" id="vb"></div>
 </dialog>
 
+<dialog id="mdlg">
+  <div class="dh"><h2>Hangi ayı indirelim?</h2><button type="button" class="ic" id="mx" aria-label="Kapat">×</button></div>
+  <div class="db">
+    <div class="grid2">
+      <label>Yıl<select id="mY"></select></label>
+      <label>Tür<select id="mT"><option value="all">Gelen ve giden</option><option value="gelen">Yalnız gelen</option><option value="giden">Yalnız giden</option></select></label>
+    </div>
+    <label>Ay<select id="mM"></select></label>
+    <p class="meta" id="mInfo" style="margin:0"></p>
+  </div>
+  <div class="df"><button class="btn" id="mc">Vazgeç</button><button class="btn pri" id="mGo"><span id="mGoT">İndir</span></button></div>
+</dialog>
+
 <dialog id="cdlg">
   <div class="db"><h2 id="ct" style="font-size:24px">Silinsin mi?</h2><p id="cm" style="margin:0"></p></div>
   <div class="df"><button class="btn" id="cn">Vazgeç</button><button class="btn pri" id="cy">Sil</button></div>
@@ -228,7 +242,7 @@ function renderMonths(){
   $('yLbl').textContent=st.y;
   const counts=MON.map((_,i)=>{const p=st.y+'-'+pad(i+1);const rs=st.all.filter(r=>(r.date||'').startsWith(p));return{g:rs.filter(r=>r.type==='gelen').length,o:rs.filter(r=>r.type==='giden').length}});
   const max=Math.max(1,...counts.map(c=>c.g+c.o));
-  $('months').innerHTML=MON.map((n,i)=>{const c=counts[i],tot=c.g+c.o;return `<button data-m="${i}" aria-pressed="${i===st.m}" aria-label="${n} ${st.y}: ${c.g} gelen, ${c.o} giden"><span>${n.slice(0,3)}</span><b>${tot}</b><i>${c.g?`<em style="width:${c.g/max*100}%"></em>`:''}${c.o?`<em style="width:${c.o/max*100}%"></em>`:''}</i></button>`}).join('');
+  $('months').innerHTML=MON.map((n,i)=>{const c=counts[i],tot=c.g+c.o;return `<button data-m="${i}" aria-pressed="${i===st.m}" aria-label="${n} ${st.y}: ${c.g} gelen, ${c.o} giden"><span>${n.slice(0,3)}</span><b>${tot}</b><i>${c.g?`<em style="width:${c.g/max*100}%"></em>`:''}${c.o?`<em class="o" style="width:${c.o/max*100}%"></em>`:''}</i></button>`}).join('');
 }
 function renderSum(){
   const rs=inMonth(),g=rs.filter(r=>r.type==='gelen'),o=rs.filter(r=>r.type==='giden');
@@ -397,27 +411,49 @@ let zipLib=null;
 function getZip(){if(!zipLib){zipLib=loadJs('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js').then(()=>window.JSZip);zipLib.catch(()=>zipLib=null)}return zipLib}
 const extOf=ct=>ct==='application/pdf'?'pdf':ct==='image/png'?'png':ct==='image/webp'?'webp':ct==='image/gif'?'gif':'jpg';
 const safe=t=>String(t||'fatura').replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'').slice(0,40)||'fatura';
-$('vAll').onclick=async()=>{
-  if(!dl)return;const rs=filtered();if(!rs.length){toast('İndirilecek fatura yok');return}
-  const btn=$('vAll'),t=$('vAllT');btn.disabled=true;
+async function zipRows(rs,fname,label){
+  if(!dl)return false;if(!rs.length){toast('Bu seçimde indirilecek fatura yok');return false}
   try{
+    label('Hazırlanıyor…');
     const Z=await getZip();const zip=new Z();const used=new Set();let n=0,miss=0;
     const total=rs.reduce((a,r)=>a+(r.files||[]).length,0);
     for(const r of rs)for(let i=0;i<(r.files||[]).length;i++){
-      const f=r.files[i];t.textContent=`Hazırlanıyor ${++n}/${total}…`;
+      const f=r.files[i];label(`Hazırlanıyor ${++n}/${total}…`);
       try{const res=await fetch(fileUrl(f));if(!res.ok)throw 0;
         let nm=`${r.type==='giden'?'Giden':'Gelen'}/${r.date}_${safe(r.company)}${r.no?'_'+safe(r.no):''}${r.files.length>1?'_s'+(i+1):''}`,k=nm,j=2;
         while(used.has(k))k=nm+'_'+j++;used.add(k);
         zip.file(k+'.'+extOf(f.ct),await res.blob())}catch{miss++}
     }
     if(n===miss)throw new Error('none');
-    t.textContent='Paketleniyor…';
+    label('Paketleniyor…');
     const blob=await zip.generateAsync({type:'blob'});
-    await dl.save({filename:`faturalar_${ym()}${st.t==='all'?'':'_'+st.t}.zip`,data:blob});
-    toast(miss?`İndirildi (${miss} dosya alınamadı)`:'Tüm faturalar indirildi');
-  }catch(x){if(x?.code!=='declined')toast(x?.code==='host_unavailable'?'Bu uygulamada indirme yapılamıyor; bilgisayardan deneyin.':'Faturalar indirilemedi')}
-  finally{btn.disabled=false;t.textContent='Tümünü indir'}
-};
+    label('İndiriliyor…');
+    await dl.save({filename:fname,data:blob});
+    toast(miss?`İndirildi (${miss} dosya alınamadı)`:`${rs.length} fatura indirildi`);
+    return true;
+  }catch(x){if(x?.code!=='declined')toast(x?.code==='host_unavailable'?'Bu uygulamada indirme yapılamıyor; bilgisayardan deneyin.':'Faturalar indirilemedi');return false}
+}
+const rowsFor=(y,m,t)=>st.all.filter(r=>(r.date||'').startsWith(y+'-'+pad(m+1))&&(t==='all'||r.type===t)).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+$('vAll').onclick=async()=>{const btn=$('vAll');btn.disabled=true;
+  await zipRows(filtered(),`faturalar_${ym()}${st.t==='all'?'':'_'+st.t}.zip`,x=>$('vAllT').textContent=x);
+  btn.disabled=false;$('vAllT').textContent='Tümünü indir'};
+/* ay seçerek indir */
+function fillMonths(){
+  const y=+$('mY').value,t=$('mT').value,keep=$('mM').value;
+  $('mM').innerHTML=MON.map((n,i)=>{const c=rowsFor(y,i,t).length;return `<option value="${i}">${n} ${y} — ${c} fatura</option>`}).join('');
+  $('mM').value=keep||st.m;updM();
+}
+function updM(){const c=rowsFor(+$('mY').value,+$('mM').value,$('mT').value);const f=c.reduce((a,r)=>a+(r.files||[]).length,0);
+  $('mInfo').textContent=c.length?`${c.length} fatura, ${f} dosya tek bir ZIP dosyası olarak inecek.`:'Bu ayda seçilen türde fatura yok.';$('mGo').disabled=!c.length}
+$('allBtn').onclick=()=>{
+  const ys=[...new Set([new Date().getFullYear(),st.y,...st.all.map(r=>+(r.date||'').slice(0,4)).filter(Boolean)])].sort((a,b)=>b-a);
+  $('mY').innerHTML=ys.map(y=>`<option>${y}</option>`).join('');$('mY').value=st.y;$('mT').value=st.t;$('mM').value='';
+  $('mM').innerHTML='';fillMonths();$('mM').value=st.m;updM();$('mGoT').textContent='İndir';$('mdlg').showModal()};
+$('mY').onchange=fillMonths;$('mT').onchange=fillMonths;$('mM').onchange=updM;
+$('mx').onclick=$('mc').onclick=()=>$('mdlg').close();
+$('mGo').onclick=async()=>{const y=+$('mY').value,m=+$('mM').value,t=$('mT').value;const go=$('mGo');go.disabled=true;
+  const ok=await zipRows(rowsFor(y,m,t),`faturalar_${y}-${pad(m+1)}${t==='all'?'':'_'+t}.zip`,x=>$('mGoT').textContent=x);
+  go.disabled=false;$('mGoT').textContent='İndir';if(ok)$('mdlg').close()};
 let pdfLib=null;
 const loadJs=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
 function getPdf(){
@@ -477,7 +513,7 @@ $('csvBtn').onclick=async()=>{if(!dl)return;const rs=filtered();if(!rs.length){t
   if(!c?.use){$('status').textContent='Kayıtlar bu görünümde açılamıyor.';loaded=true;render();return}
   [db,assets,dl]=await Promise.all([c.use('db'),c.use('assets'),c.use('downloads')]);
   if(assets){for(const id of['upBtn','camBtn'])$(id).hidden=false;$('drop').hidden=false}
-  if(dl)$('csvBtn').hidden=false;
+  if(dl){$('csvBtn').hidden=false;$('allBtn').hidden=false}
   if(!db){$('status').textContent='Faturalara erişilemiyor. Claude hesabınızla giriş yaptığınızdan emin olun.';loaded=true;render();return}
   const timer=setTimeout(()=>{$('status').textContent='Bağlantı bekleniyor… gösterilenler güncel olmayabilir.'},10000);
   db.collection('invoices').onSnapshot(snap=>{
