@@ -402,7 +402,7 @@ function openView(r){
    <div class="ops">${/^image\//.test(f.ct)?`<button class="btn" data-z="${i}">Büyüt</button>`:''}${dl?`<button class="btn" data-dl="${i}">İndir</button>`:''}</div></div>`).join('');
   $('vb').innerHTML=meta+fs;
   $('vAll').hidden=!dl;$('vAllT').textContent='Tümünü indir';
-  $('vAll').title=`${MON[st.m]} ${st.y} ayındaki ${filtered().length} faturanın hepsini ZIP olarak indir`;
+  $('vAll').title=(r.files||[]).length>1?`Bu faturanın ${r.files.length} dosyasını ZIP olarak indir`:'Bu faturanın dosyasını indir';
   $('vdlg').showModal();
   (r.files||[]).forEach((f,i)=>{if(!/^image\//.test(f.ct))showPdf(f,$('vb').querySelector(`[data-pdf="${i}"]`))});
 }
@@ -435,7 +435,8 @@ async function zipRows(rs,fname,label){
 }
 const rowsFor=(y,m,t)=>st.all.filter(r=>(r.date||'').startsWith(y+'-'+pad(m+1))&&(t==='all'||r.type===t)).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
 $('vAll').onclick=async()=>{const btn=$('vAll');btn.disabled=true;
-  await zipRows(filtered(),`faturalar_${ym()}${st.t==='all'?'':'_'+st.t}.zip`,x=>$('vAllT').textContent=x);
+  if(V&&(V.files||[]).length===1)$('vb').querySelector('[data-dl="0"]')?.click();
+  else if(V)await zipRows([V],`${V.date}_${V.type}_${safe(V.company)}.zip`,x=>$('vAllT').textContent=x);
   btn.disabled=false;$('vAllT').textContent='Tümünü indir'};
 /* ay seçerek indir */
 function fillMonths(){
